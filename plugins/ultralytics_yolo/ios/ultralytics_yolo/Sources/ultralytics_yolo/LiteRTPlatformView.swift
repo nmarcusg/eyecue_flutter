@@ -8,11 +8,12 @@ import UIKit
 
 /// Native camera surface used only for the bounded LiteRT detect/depth path.
 @MainActor
-final class LiteRTPlatformView: NSObject, @preconcurrency FlutterPlatformView, @preconcurrency FlutterStreamHandler {
+final class LiteRTPlatformView: NSObject, @preconcurrency FlutterPlatformView {
   private let rootView: UIView
   private let viewId: Int64
   private let eventChannel: FlutterEventChannel
   private let methodChannel: FlutterMethodChannel
+  private lazy var streamHandler = LiteRTStreamHandler(owner: self)
   private var sink: FlutterEventSink?
   private let pipeline: LiteRTCameraPipeline
   private let previewLayer: AVCaptureVideoPreviewLayer
@@ -75,7 +76,7 @@ final class LiteRTPlatformView: NSObject, @preconcurrency FlutterPlatformView, @
       self?.boxesLayer.frame = bounds
       self?.labelsLayer.frame = bounds
     }
-    eventChannel.setStreamHandler(self)
+    eventChannel.setStreamHandler(streamHandler)
     methodChannel.setMethodCallHandler { [weak self] call, result in
       guard let self else { result(FlutterError(code: "not_available", message: "LiteRT view disposed", details: nil)); return }
       self.handle(call, result: result)
@@ -114,6 +115,9 @@ final class LiteRTPlatformView: NSObject, @preconcurrency FlutterPlatformView, @
     sink = nil
     desiredRunning = false
     generation &+= 1
+    modelReady = false
+    worker?.dispose()
+    worker = nil
     pipeline.stop()
     clearOverlays()
     return nil
@@ -269,9 +273,27 @@ final class LiteRTPlatformView: NSObject, @preconcurrency FlutterPlatformView, @
   private func send(_ payload: [String: Any]) { sink?(payload) }
 
   deinit {
-    observers.forEach { NotificationCenter.default.removeObserver($0) }
-    pipeline.stop()
-    worker?.dispose()
+    MainActor.assumeIsolated {
+      eventChannel.setStreamHandler(nil)
+      methodChannel.setMethodCallHandler(nil)
+      observers.forEach { NotificationCenter.default.removeObserver($0) }
+      pipeline.stop()
+      worker?.dispose()
+    }
+  }
+}
+
+/// The channel retains its handler; a weak owner allows Flutter to release the view.
+@MainActor
+private final class LiteRTStreamHandler: NSObject, @preconcurrency FlutterStreamHandler {
+  weak var owner: LiteRTPlatformView?
+  init(owner: LiteRTPlatformView) { self.owner = owner; super.init() }
+  func onListen(withArguments arguments: Any?, eventSink events: @escaping FlutterEventSink) -> FlutterError? {
+    guard let owner else { return FlutterError(code: "disposed", message: "Camera view disposed", details: nil) }
+    return owner.onListen(withArguments: arguments, eventSink: events)
+  }
+  func onCancel(withArguments arguments: Any?) -> FlutterError? {
+    return owner?.onCancel(withArguments: arguments)
   }
 }
 
