@@ -24,7 +24,9 @@ require File.expand_path(File.join('packages', 'flutter_tools', 'bin', 'podhelpe
 flutter_ios_podfile_setup
 
 target 'Runner' do
-  use_frameworks!
+  # TensorFlowLiteSwift contains a static native binary, so its consumers must
+  # also use static frameworks rather than a dynamic Pods-Runner framework.
+  use_frameworks! :linkage => :static
   flutter_install_all_ios_pods File.dirname(File.realpath(__FILE__))
   target 'RunnerTests' do
     # Native tests call the bundled TFLite preflight directly through the
