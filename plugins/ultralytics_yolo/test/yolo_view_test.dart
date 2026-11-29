@@ -383,6 +383,8 @@ void main() {
           'skipFrames': 2,
           'analysisWidth': 1280,
           'analysisHeight': 960,
+          'depthIntervalMs': null,
+          'depthMaxDim': 96,
         });
         expect(loadedModels, ['camera_model.tflite']);
 
