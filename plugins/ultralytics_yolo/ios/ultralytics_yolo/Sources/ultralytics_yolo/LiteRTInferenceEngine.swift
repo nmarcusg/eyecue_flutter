@@ -56,20 +56,24 @@ final class LiteRTInferenceEngine {
 
     var options = Interpreter.Options()
     options.threadCount = 4
+    // The TFLite 2.17 C API omits the model allocation when building the
+    // interpreter, so offset-based weight buffers must be inlined in a
+    // separate compatibility copy. The original asset is never modified.
+    let compatibleModelPath = try LiteRTInlineWeights.prepare(path: modelPath)
 
     // The delegate is kept alive with the interpreter. Any delegate setup/allocation/warmup
     // failure retries on CPU; accelerator telemetry only reports Metal after successful invoke.
     if useGpu {
       do {
         let delegate = MetalDelegate()
-        let accelerated = try Interpreter(modelPath: modelPath, options: options, delegates: [delegate])
+        let accelerated = try Interpreter(modelPath: compatibleModelPath, options: options, delegates: [delegate])
         try accelerated.allocateTensors()
         try Self.warmup(accelerated)
         self.interpreter = accelerated
         self.accelerator = "metal"
         self.retainedMetalDelegate = delegate
       } catch {
-        let cpu = try Interpreter(modelPath: modelPath, options: options)
+        let cpu = try Interpreter(modelPath: compatibleModelPath, options: options)
         try cpu.allocateTensors()
         try Self.warmup(cpu)
         self.interpreter = cpu
@@ -77,7 +81,7 @@ final class LiteRTInferenceEngine {
         self.retainedMetalDelegate = nil
       }
     } else {
-      let cpu = try Interpreter(modelPath: modelPath, options: options)
+      let cpu = try Interpreter(modelPath: compatibleModelPath, options: options)
       try cpu.allocateTensors()
       try Self.warmup(cpu)
       self.interpreter = cpu

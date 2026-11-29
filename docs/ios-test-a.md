@@ -9,6 +9,12 @@ Test A ports the v1 app behavior from source `7d673f0` to iOS on `codex/ios-v1-b
 
 The iOS work stays on a separate branch in the existing EyeCue repository. Do not merge new v2 app/model behavior into Test A or claim this port has already been measured on the phone.
 
+For TensorFlow Lite 2.17 on iOS, the runtime prepares a local compatibility copy
+that embeds the same offset-based weight bytes inline. The shipped assets above
+remain unchanged. Record the iOS port commit and this runtime policy with any
+measurements, because the iOS model file layout differs from Android's even
+though its graph and weight values are preserved.
+
 ## Build and install
 
 Build and package iOS on macOS CI only. The `iOS unsigned Test A build` workflow on this branch produces an `eyecue-test-a-ios-v1` artifact containing the unsigned IPA, SHA-256, source commit, and toolchain information. The workflow runs Flutter tests and native simulator CPU model preflight before packaging. Do not run local builds or dependency downloads for this baseline. Use `lib/main_study.dart` as the entrypoint so the existing offline Logs & Reports, trial capture, and export instrumentation are available. Trial storage and export work offline; telemetry upload is optional and is not required for a run.

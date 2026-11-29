@@ -56,6 +56,11 @@ zlib for embedded model metadata. This runtime is CocoaPods-only; the app disabl
 Swift Package Manager. Conditional compilation preserves the existing CoreML
 Swift Package path without adding a TFLite runtime to it.
 
+`LiteRTInlineWeights` prepares a derived local copy for the 2.17 C API, whose
+interpreter construction does not retain the allocation needed to resolve
+offset-based constant buffers. It embeds the same source bytes inline without
+modifying the bundled source assets. Native CPU preflight executes both models.
+
 The Dart model resolver copies iOS TFLite assets as files; `yolo_result.dart`
 accepts optional upright depth geometry, and `yolo_view.dart` forwards native
 model errors. Android depth payload keys remain unchanged. Relevant Dart tests
