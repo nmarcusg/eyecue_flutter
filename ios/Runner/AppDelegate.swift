@@ -16,7 +16,10 @@ import UIKit
 
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
-    let messenger = engineBridge.pluginRegistry.registrar(forPlugin: "EyeCueAppChannels").messenger()
+    guard let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "EyeCueAppChannels") else {
+      return
+    }
+    let messenger = registrar.messenger()
 
     FlutterMethodChannel(name: "eyecue/build_info", binaryMessenger: messenger)
       .setMethodCallHandler { call, result in
