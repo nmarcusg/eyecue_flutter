@@ -152,9 +152,13 @@ jobs:
           app_path="build/ios/iphoneos/Runner.app"
           test -d "$app_path"
           test ! -e "$app_path/embedded.mobileprovision"
-          if codesign -dv --verbose=2 "$app_path" >/dev/null 2>&1; then
-            echo '::error::The Test A IPA input is signed; the packaging workflow requires an unsigned app bundle.'
-            exit 1
+          if codesign -dv --verbose=2 "$app_path" > dist/codesign.txt 2>&1; then
+            # Apple's arm64 linker may emit an ad-hoc signature even when
+            # provisioning/signing is disabled. Sideloading replaces it.
+            if ! grep -q '^Signature=adhoc$' dist/codesign.txt; then
+              echo '::error::Expected an unprovisioned app without a developer signature.'
+              exit 1
+            fi
           fi
           python3 tool/package_ios_ipa.py --app "$app_path" --output dist/eyecue-test-a-ios-v1.ipa
           {
@@ -189,6 +193,7 @@ jobs:
             dist/flutter-version.txt
             dist/ios-simulator.txt
             dist/Podfile.lock
+            dist/codesign.txt
           if-no-files-found: error
           compression-level: 0
           retention-days: 14
