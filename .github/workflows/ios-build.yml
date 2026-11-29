@@ -89,11 +89,29 @@ jobs:
             plugins/ultralytics_yolo/test/yolo_view_test.dart \
             2>&1 | tee dist/plugin-flutter-test.log
 
+      - name: Restore native dependency cache
+        id: pods-cache
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: |
+            ~/Library/Caches/CocoaPods
+            ~/.cocoapods
+          key: ios-pods-${{ runner.arch }}-${{ hashFiles('pubspec.lock', 'ios/Podfile', 'plugins/ultralytics_yolo/ios/ultralytics_yolo.podspec') }}
+
       - name: Install iOS CocoaPods
         run: |
           set -o pipefail
           pod install --project-directory=ios 2>&1 | tee dist/pod-install.log
           cp ios/Podfile.lock dist/Podfile.lock
+
+      - name: Cache native dependencies after successful installation
+        if: steps.pods-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: |
+            ~/Library/Caches/CocoaPods
+            ~/.cocoapods
+          key: ${{ steps.pods-cache.outputs.cache-primary-key }}
 
       - name: Build iOS simulator host for native model preflight
         run: |
