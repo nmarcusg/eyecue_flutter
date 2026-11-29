@@ -377,9 +377,10 @@ class YOLODepthMap {
 /// the same view event channel as the typed `zoom`/`lens`/`focus` events, tagged
 /// `type: 'depth'`.
 ///
-/// [imageWidth]/[imageHeight] are the analysed analysis-bitmap dims in sensor
-/// orientation, i.e. the grid's own source. A failed inference sets [error] and omits
-/// [depthGrid] entirely.
+/// [imageWidth]/[imageHeight] are the analysed bitmap dimensions. Android
+/// payloads omit [coordinateSpace] and describe the sensor-oriented source;
+/// upright payloads provide [coordinateSpace] and [rotationDegrees]. A failed
+/// inference sets [error] and omits [depthGrid] entirely.
 class YOLODepthEvent {
   final Float32List depthGrid;
   final int width;
@@ -388,6 +389,13 @@ class YOLODepthEvent {
   final double maxDepth;
   final int imageWidth;
   final int imageHeight;
+
+  /// Coordinate convention for the source image dimensions. Older Android
+  /// payloads omit this and continue to use the sensor-oriented convention.
+  final String? coordinateSpace;
+
+  /// Rotation from the event image into upright detector coordinates.
+  final int? rotationDegrees;
   final int latencyMs;
 
   /// Pre/inference/post stage timings and the accelerator native ran on.
@@ -418,6 +426,8 @@ class YOLODepthEvent {
     required this.maxDepth,
     required this.imageWidth,
     required this.imageHeight,
+    this.coordinateSpace,
+    this.rotationDegrees,
     required this.latencyMs,
     this.preMs,
     this.inferenceMs,
@@ -446,6 +456,8 @@ class YOLODepthEvent {
       maxDepth: MapConverter.safeGetDouble(map, 'maxDepth'),
       imageWidth: MapConverter.safeGetInt(map, 'imageWidth'),
       imageHeight: MapConverter.safeGetInt(map, 'imageHeight'),
+      coordinateSpace: map['coordinateSpace'] as String?,
+      rotationDegrees: (map['rotationDegrees'] as num?)?.toInt(),
       latencyMs: MapConverter.safeGetInt(map, 'latencyMs'),
       preMs: (map['preMs'] as num?)?.toInt(),
       inferenceMs: (map['inferenceMs'] as num?)?.toInt(),
@@ -467,6 +479,8 @@ class YOLODepthEvent {
     'maxDepth': maxDepth,
     'imageWidth': imageWidth,
     'imageHeight': imageHeight,
+    if (coordinateSpace != null) 'coordinateSpace': coordinateSpace,
+    if (rotationDegrees != null) 'rotationDegrees': rotationDegrees,
     'latencyMs': latencyMs,
     'preMs': preMs,
     'inferenceMs': inferenceMs,

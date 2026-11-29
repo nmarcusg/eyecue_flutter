@@ -1105,6 +1105,25 @@ void main() {
         }
       });
 
+      test(
+        'copies a bundled TFLite file on iOS instead of returning an asset path',
+        () async {
+          YOLOModelResolver.platformIsIosLikeForTesting = true;
+          addTearDown(
+            () => YOLOModelResolver.platformIsIosLikeForTesting = null,
+          );
+          final bytes = [0x54, 0x46, 0x4c, 0x33, 1, 2, 3];
+          _mockFlutterAssets({'assets/campus.tflite': bytes});
+
+          final path = await YOLOModelResolver.preparePath(
+            'assets/campus.tflite',
+          );
+
+          expect(path, '/tmp/yolo_test/campus.tflite');
+          expect(File(path).readAsBytesSync(), bytes);
+        },
+      );
+
       test('downloads remote models once and surfaces bad responses', () async {
         final archiveBytes = YOLOTestHelpers.storedZip({
           'model.mlpackage/Manifest.json': utf8.encode('{}'),

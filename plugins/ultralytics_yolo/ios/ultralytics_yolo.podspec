@@ -20,6 +20,10 @@ Flutter plugin for YOLO (You Only Look Once) models, supporting object detection
   s.source_files = 'ultralytics_yolo/Sources/ultralytics_yolo/**/*.swift'
   s.dependency 'Flutter'
   s.dependency 'UltralyticsYOLO', '>= 8.9.13', '< 9.0'
+  # EyeCue Test A runs the unchanged bundled TFLite detector and depth models.
+  # Pin the runtime so later app/model comparisons do not silently change it.
+  s.dependency 'TensorFlowLiteSwift/Metal', '2.17.0'
+  s.libraries = 'z'
   s.platform = :ios, '13.0'
 
   # Flutter.framework does not contain a i386 slice.

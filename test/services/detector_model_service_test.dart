@@ -48,11 +48,13 @@ void main() {
 
   DetectorModelService buildService({
     ModelFilePicker? picker,
+    bool Function()? canPickModel,
     Future<Map<String, dynamic>> Function(String path)? inspect,
     Future<String?> Function(File file)? fingerprintReader,
   }) => DetectorModelService(
     settings,
     picker: picker ?? _FakePicker(null),
+    canPickModel: canPickModel ?? () => true,
     builtInLabelsLoader: () async =>
         List<String>.generate(_cocoClassCount, (index) => 'class$index'),
     inspect: inspect ?? _detectInspect,
@@ -315,6 +317,24 @@ void main() {
       expect(service.isCustomSelected, isFalse);
       expect(modelsDirectory().existsSync(), isFalse);
     });
+
+    test(
+      'unsupported platform import returns a message without opening picker',
+      () async {
+        final picker = _FakePicker(null);
+        final service = buildService(picker: picker, canPickModel: () => false);
+        await service.load();
+
+        final result = await service.importFromPicker(
+          displayName: 'Campus Detector',
+        );
+
+        expect(result.ok, isFalse);
+        expect(result.message, contains('Android only'));
+        expect(picker.calls, 0);
+        expect(service.current.displayName, 'EyeCue campus detector');
+      },
+    );
 
     test('a non-TFLite file fails and leaves no file behind', () async {
       final service = buildService();

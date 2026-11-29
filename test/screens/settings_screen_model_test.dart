@@ -47,6 +47,7 @@ void main() {
   DetectorModelService buildService({String? pickPath}) => DetectorModelService(
     settings,
     picker: _FakePicker(pickPath),
+    canPickModel: () => true,
     builtInLabelsLoader: () async => cocoLabels(),
     inspect: (path) async => {'task': 'detect', 'labels': cocoLabels()},
     modelsDirectory: () async => Directory('${tempDir.path}/eyecue_models'),

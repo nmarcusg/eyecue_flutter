@@ -7,6 +7,7 @@ import 'package:ultralytics_yolo/yolo_view.dart';
 import 'package:ultralytics_yolo/widgets/yolo_controller.dart';
 import 'package:ultralytics_yolo/models/yolo_task.dart';
 import 'package:ultralytics_yolo/models/yolo_result.dart';
+import 'package:ultralytics_yolo/models/yolo_exceptions.dart';
 import 'package:ultralytics_yolo/yolo_performance_metrics.dart';
 import 'package:ultralytics_yolo/yolo_streaming_config.dart';
 import 'package:flutter/foundation.dart';
@@ -317,6 +318,7 @@ void main() {
         final streamingData = <Map<String, dynamic>>[];
         final zoomLevels = <double>[];
         final loadedModels = <String>[];
+        final modelErrors = <(Object, String, YOLOTask?)>[];
         final controlCalls = <MethodCall>[];
         MockStreamHandlerEventSink? events;
 
@@ -348,6 +350,8 @@ void main() {
               onPerformanceMetrics: metrics.add,
               onZoomChanged: zoomLevels.add,
               onModelLoad: (modelPath, _) => loadedModels.add(modelPath),
+              onModelError: (error, modelPath, task) =>
+                  modelErrors.add((error, modelPath, task)),
             ),
           ),
         );
@@ -424,6 +428,13 @@ void main() {
         events!.success({'type': 'zoom', 'value': 1.8});
         await tester.pump();
         expect(zoomLevels, isEmpty);
+
+        events!.success({'type': 'modelError', 'message': 'TFLite failed'});
+        await tester.pump();
+        expect(modelErrors, hasLength(1));
+        expect(modelErrors.single.$1, isA<ModelLoadingException>());
+        expect(modelErrors.single.$2, 'camera_model.tflite');
+        expect(modelErrors.single.$3, YOLOTask.detect);
 
         await tester.binding.defaultBinaryMessenger.handlePlatformMessage(
           controlChannel.name,

@@ -278,5 +278,26 @@ void main() {
       expect(event.toMap().containsKey('originalImage'), isFalse);
       expect(event.toMap().keys.toSet(), _depthEventKeys);
     });
+
+    test('iOS upright geometry is optional and round-trips when supplied', () {
+      final payload = _depthEvent()
+        ..['coordinateSpace'] = 'upright'
+        ..['rotationDegrees'] = 0
+        ..['imageWidth'] = 360
+        ..['imageHeight'] = 640;
+      final event = YOLODepthEvent.fromMap(payload);
+
+      expect(event.coordinateSpace, 'upright');
+      expect(event.rotationDegrees, 0);
+      expect(event.imageWidth, 360);
+      expect(event.imageHeight, 640);
+      expect(event.toMap()['coordinateSpace'], 'upright');
+      expect(event.toMap()['rotationDegrees'], 0);
+      expect(event.toMap().keys.toSet(), {
+        ..._depthEventKeys,
+        'coordinateSpace',
+        'rotationDegrees',
+      });
+    });
   });
 }

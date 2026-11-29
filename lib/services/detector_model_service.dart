@@ -91,11 +91,13 @@ class DetectorModelService extends ChangeNotifier {
   DetectorModelService(
     this._settings, {
     ModelFilePicker? picker,
+    bool Function()? canPickModel,
     Future<List<String>> Function()? builtInLabelsLoader,
     Future<Map<String, dynamic>> Function(String path)? inspect,
     Future<Directory> Function()? modelsDirectory,
     Future<String?> Function(File file)? fingerprintReader,
   }) : _picker = picker ?? const PlatformModelFilePicker(),
+       _canPickModel = canPickModel ?? (() => Platform.isAndroid),
        _loadBuiltInLabels = builtInLabelsLoader ?? _defaultBuiltInLabels,
        _inspect = inspect ?? _defaultInspect,
        _modelsDirectory = modelsDirectory ?? _defaultModelsDirectory,
@@ -103,6 +105,7 @@ class DetectorModelService extends ChangeNotifier {
 
   final SettingsService _settings;
   final ModelFilePicker _picker;
+  final bool Function() _canPickModel;
   final Future<List<String>> Function() _loadBuiltInLabels;
   final Future<Map<String, dynamic>> Function(String path) _inspect;
   final Future<Directory> Function() _modelsDirectory;
@@ -229,6 +232,11 @@ class DetectorModelService extends ChangeNotifier {
   Future<ModelImportResult> importFromPicker({
     required String displayName,
   }) async {
+    if (!_canPickModel()) {
+      return const ModelImportResult.failure(
+        'Custom model import is available on Android only. The bundled EyeCue campus detector is ready to use.',
+      );
+    }
     String? picked;
     try {
       picked = await _picker.pickTflite();

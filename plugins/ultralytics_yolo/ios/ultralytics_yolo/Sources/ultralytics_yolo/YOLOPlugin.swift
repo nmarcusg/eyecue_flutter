@@ -167,6 +167,12 @@ public final class YOLOPlugin: NSObject, @preconcurrency FlutterPlugin, @uncheck
     let url = URL(fileURLWithPath: resolvedPath)
     let ext = url.pathExtension.lowercased()
 
+    if ext == "tflite" {
+      let metadata = try LiteRTModelMetadata.read(resolvedPath)
+      return ["path": metadata.path, "task": metadata.task, "labels": metadata.labels,
+              "end2end": false, "nms": false]
+    }
+
     let model: MLModel
     if ext == "mlmodelc" {
       model = try MLModel(contentsOf: url)
@@ -206,6 +212,21 @@ public final class YOLOPlugin: NSObject, @preconcurrency FlutterPlugin, @uncheck
     }
 
     return result
+  }
+
+  /// Cloud simulator preflight uses the same engine/artifacts as the live camera.
+  /// This checks CPU execution only; Metal and sustained performance require the phone.
+  public nonisolated static func validateLiteRTModelForTesting(path: String, task: String) throws -> [String: Any] {
+    #if canImport(TensorFlowLite)
+    let metadata = try LiteRTModelMetadata.read(path)
+    guard metadata.task == task else { throw LiteRTMetadataError.invalid("Model task mismatch") }
+    let engine = try LiteRTInferenceEngine(modelPath: metadata.path, useGpu: false,
+                                          labels: metadata.labels, task: task)
+    return ["labels": metadata.labels, "classCount": metadata.labels.count,
+            "task": metadata.task, "accelerator": engine.accelerator]
+    #else
+    throw NSError(domain: "EyeCueLiteRT", code: 1, userInfo: [NSLocalizedDescriptionKey: "Test A requires the CocoaPods TensorFlow Lite runtime"] )
+    #endif
   }
 
   nonisolated private static func parseLabels(from userDefined: [String: String]) -> [String] {
@@ -296,6 +317,22 @@ public final class YOLOPlugin: NSObject, @preconcurrency FlutterPlugin, @uncheck
         let useGpu = args["useGpu"] as? Bool ?? true
         let numItemsThreshold = args["numItemsThreshold"] as? Int ?? 30
 
+        if modelPath.lowercased().hasSuffix(".tflite") {
+          #if canImport(TensorFlowLite)
+          LiteRTInstanceRegistry.load(id: instanceId, path: modelPath, task: taskString, useGpu: useGpu) {
+            outcome in
+            switch outcome {
+            case .success: result(true)
+            case .failure(let error):
+              result(FlutterError(code: "MODEL_LOAD_FAILED", message: error.localizedDescription, details: nil))
+            }
+          }
+          #else
+          result(FlutterError(code: "unsupported_runtime", message: "TFLite requires the CocoaPods runtime", details: nil))
+          #endif
+          return
+        }
+
         do {
           try await withCheckedThrowingContinuation {
             (continuation: CheckedContinuation<Void, Error>) in
@@ -369,6 +406,9 @@ public final class YOLOPlugin: NSObject, @preconcurrency FlutterPlugin, @uncheck
         }
 
         YOLOInstanceManager.shared.removeInstance(instanceId: instanceId)
+        #if canImport(TensorFlowLite)
+        LiteRTInstanceRegistry.remove(instanceId)
+        #endif
 
         // Remove the channel for this instance
         YOLOPlugin.instanceChannels.removeValue(forKey: instanceId)

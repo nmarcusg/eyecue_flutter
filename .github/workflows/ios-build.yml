@@ -1,0 +1,176 @@
+name: iOS unsigned Test A build
+
+on:
+  push:
+    branches: [codex/ios-v1-baseline]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-test-a-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' }}
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 90
+    env:
+      FLUTTER_VERSION: '3.44.2'
+    steps:
+      - name: Check out source
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+
+      - name: Read app version from pubspec.yaml
+        run: |
+          python3 - <<'PY' >> "$GITHUB_ENV"
+          import re
+          from pathlib import Path
+
+          version_lines = [line.strip() for line in Path('pubspec.yaml').read_text().splitlines()
+                           if line.strip().startswith('version:')]
+          if len(version_lines) != 1:
+              raise SystemExit('pubspec.yaml must have exactly one version entry')
+          match = re.fullmatch(r"version:\s*([0-9]+\.[0-9]+\.[0-9]+)\+([1-9][0-9]*)", version_lines[0])
+          if not match:
+              raise SystemExit('pubspec.yaml version must be MAJOR.MINOR.PATCH+BUILD')
+          print(f'BUILD_NAME={match.group(1)}')
+          print(f'BUILD_NUMBER={match.group(2)}')
+          PY
+
+      - name: Verify frozen Test A model assets
+        run: |
+          python3 - <<'PY'
+          import hashlib
+          from pathlib import Path
+          models = {
+              'assets/eyecue_v8_campus_only_w8a32.tflite': '91c25102eb1d2f42a94f7a563118f93605ee0e9e3e8ba2a85157f25bb0a8e2a1',
+              'assets/yolo26n-depth_w8a32.tflite': '8c7f242c2a8c339c6721863e103e17e026cbd784c9a3d031a8e902660c364311',
+          }
+          for name, expected in models.items():
+              actual = hashlib.sha256(Path(name).read_bytes()).hexdigest()
+              if actual != expected:
+                  raise SystemExit(f'Test A model changed: {name}')
+              print(f'{actual}  {name}')
+          PY
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+
+      - name: Record Apple toolchain
+        run: |
+          mkdir -p dist
+          xcodebuild -version | tee dist/xcode-version.txt
+          pod --version | tee dist/cocoapods-version.txt
+          flutter --version | tee dist/flutter-version.txt
+
+      - name: Resolve Flutter packages
+        run: |
+          set -o pipefail
+          flutter pub get --enforce-lockfile 2>&1 | tee dist/flutter-pub-get.log
+
+      - name: Flutter test suite
+        run: |
+          set -o pipefail
+          flutter test --no-pub --concurrency=1 2>&1 | tee dist/flutter-test.log
+
+      - name: Ultralytics plugin Flutter tests
+        run: |
+          set -o pipefail
+          flutter test --no-pub --concurrency=1 \
+            plugins/ultralytics_yolo/test/yolo_test.dart \
+            plugins/ultralytics_yolo/test/yolo_view_test.dart \
+            2>&1 | tee dist/plugin-flutter-test.log
+
+      - name: Install iOS CocoaPods
+        run: |
+          set -o pipefail
+          pod install --project-directory=ios 2>&1 | tee dist/pod-install.log
+          cp ios/Podfile.lock dist/Podfile.lock
+
+      - name: Build iOS simulator host for native model preflight
+        run: |
+          set -o pipefail
+          flutter build ios --simulator --debug --no-pub \
+            --build-name="$BUILD_NAME" --build-number="$BUILD_NUMBER" \
+            -t lib/main_study.dart 2>&1 | tee dist/flutter-simulator-build.log
+
+      - name: Run bundled TFLite CPU preflight on iPhone simulator
+        run: |
+          set -o pipefail
+          simulator_id="$(xcrun simctl list devices available --json | python3 -c '
+          import json, sys
+          devices = json.load(sys.stdin).get("devices", {})
+          matches = [device["udid"] for runtime in devices.values() for device in runtime
+                     if device.get("isAvailable") and device.get("name", "").startswith("iPhone")]
+          if not matches:
+              raise SystemExit("No available iPhone simulator was found")
+          print(matches[0])
+          ')"
+          printf 'iPhone simulator UDID: %s\n' "$simulator_id" | tee dist/ios-simulator.txt
+          xcodebuild test \
+            -workspace ios/Runner.xcworkspace \
+            -scheme Runner \
+            -destination "platform=iOS Simulator,id=$simulator_id" \
+            -derivedDataPath build/ios/native-test-derived-data \
+            CODE_SIGNING_ALLOWED=NO 2>&1 | tee dist/xcode-test.log
+
+      - name: Build unsigned release for Test A
+        run: |
+          set -o pipefail
+          flutter build ios --release --no-codesign --no-pub \
+            --build-name="$BUILD_NAME" --build-number="$BUILD_NUMBER" \
+            -t lib/main_study.dart 2>&1 | tee dist/flutter-build.log
+
+      - name: Package unsigned app and record provenance
+        run: |
+          app_path="build/ios/iphoneos/Runner.app"
+          test -d "$app_path"
+          test ! -e "$app_path/embedded.mobileprovision"
+          if codesign -dv --verbose=2 "$app_path" >/dev/null 2>&1; then
+            echo '::error::The Test A IPA input is signed; the packaging workflow requires an unsigned app bundle.'
+            exit 1
+          fi
+          python3 tool/package_ios_ipa.py --app "$app_path" --output dist/eyecue-test-a-ios-v1.ipa
+          {
+            printf 'commit=%s\n' "$(git rev-parse HEAD)"
+            printf 'variant=Test A iOS v1\nentrypoint=lib/main_study.dart\n'
+            printf 'flutter=%s\nversion=%s+%s\n' "$FLUTTER_VERSION" "$BUILD_NAME" "$BUILD_NUMBER"
+            printf 'bundle_id=app.eyecue.mobile\nsigning=unsigned\n'
+            printf 'run=%s\nattempt=%s\n' "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT"
+          } > dist/BUILD.txt
+          (cd dist && shasum -a 256 eyecue-test-a-ios-v1.ipa > SHA256SUMS)
+
+      - name: Upload build diagnostics
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: eyecue-ios-test-a-logs-${{ github.run_number }}-${{ github.run_attempt }}
+          path: dist/*.log
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Upload unsigned IPA and provenance
+        if: success()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: eyecue-test-a-ios-v1-${{ github.run_number }}-${{ github.run_attempt }}
+          path: |
+            dist/eyecue-test-a-ios-v1.ipa
+            dist/BUILD.txt
+            dist/SHA256SUMS
+            dist/xcode-version.txt
+            dist/cocoapods-version.txt
+            dist/flutter-version.txt
+            dist/ios-simulator.txt
+            dist/Podfile.lock
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14

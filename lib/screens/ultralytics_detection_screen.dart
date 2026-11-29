@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:camera/camera.dart' show CameraLensDirection, availableCameras;
 import 'package:flutter/material.dart';
@@ -687,9 +688,15 @@ class _UltralyticsDetectionScreenState extends State<UltralyticsDetectionScreen>
     }
     _depth.onNativeDepth(
       event,
-      rotationDegrees: _rotationDegrees,
-      uprightWidth: _uprightWidth,
-      uprightHeight: _uprightHeight,
+      rotationDegrees: event.coordinateSpace == 'upright'
+          ? (event.rotationDegrees ?? 0)
+          : _rotationDegrees,
+      uprightWidth: event.coordinateSpace == 'upright'
+          ? event.imageWidth
+          : _uprightWidth,
+      uprightHeight: event.coordinateSpace == 'upright'
+          ? event.imageHeight
+          : _uprightHeight,
     );
   }
 
@@ -706,6 +713,16 @@ class _UltralyticsDetectionScreenState extends State<UltralyticsDetectionScreen>
   /// metadata. Failure forces the degraded path (bbox distance, no heatmap).
   Future<void> _resolveRotation() async {
     if (_rotationResolved) return;
+    if (Platform.isIOS) {
+      // The iOS native depth backend publishes an already-upright image.
+      // Android's sensorOrientation formula would rotate that map a second
+      // time, so the event geometry supplies the zero-rotation contract.
+      _rotationDegrees = 0;
+      _rotationResolved = true;
+      _rotationFailed = false;
+      if (mounted) setState(() {});
+      return;
+    }
     try {
       final cameras = await availableCameras();
       if (cameras.isEmpty) throw StateError('no cameras available');

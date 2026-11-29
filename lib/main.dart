@@ -5,6 +5,7 @@ import 'package:marionette_flutter/marionette_flutter.dart';
 import 'app.dart';
 export 'app.dart' show EyeCueApp;
 import 'services/correction_service.dart';
+import 'services/build_info_service.dart';
 import 'services/detector_model_service.dart';
 import 'services/haptics_service.dart';
 import 'services/settings_service.dart';
@@ -22,7 +23,9 @@ Future<void> main() async {
   }
 
   final settings = SettingsService();
-  final telemetry = TelemetryService();
+  final telemetry = TelemetryService(
+    appVersion: await BuildInfoService.appVersion(),
+  );
   final tts = TtsService(
     engine: FlutterTtsEngine(),
     onAlertLifecycle: telemetry.recordAlertLifecycle,

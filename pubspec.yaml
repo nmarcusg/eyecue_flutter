@@ -40,6 +40,9 @@ dev_dependencies:
   flutter_lints: ^6.0.0
 
 flutter:
+  config:
+    # Test A's pinned TensorFlow Lite iOS runtime is supplied through CocoaPods.
+    enable-swift-package-manager: false
   uses-material-design: true
   assets:
     - assets/eyecue_v8_campus_only_w8a32.tflite

@@ -44,6 +44,29 @@ diff -r --brief ~/.pub-cache/hosted/pub.dev/ultralytics_yolo-0.6.13 plugins/ultr
 
 ## Verification gates for this directory
 
+### EyeCue iOS Test A changes — 2026-11-29
+
+The CocoaPods iOS backend now accepts the frozen bundled `.tflite` detector and
+depth assets alongside the existing CoreML path. Added `LiteRTModelMetadata`,
+`LiteRTInferenceEngine`, `LiteRTPostprocessing`, `LiteRTWorker`,
+`LiteRTPlatformView`, and native test support. `YOLOPlugin.swift` dispatches
+TFLite inspection/load/disposal; `SwiftYOLOPlatformViewFactory.swift` selects the
+TFLite camera view. The podspec pins `TensorFlowLiteSwift/Metal` 2.17.0 and links
+zlib for embedded model metadata. This runtime is CocoaPods-only; the app disables
+Swift Package Manager. Conditional compilation preserves the existing CoreML
+Swift Package path without adding a TFLite runtime to it.
+
+The Dart model resolver copies iOS TFLite assets as files; `yolo_result.dart`
+accepts optional upright depth geometry, and `yolo_view.dart` forwards native
+model errors. Android depth payload keys remain unchanged. Relevant Dart tests
+and the app's native `RunnerTests` are run by the macOS iOS workflow. Phone
+camera, Metal, audio, lifecycle, and performance checks remain device gates;
+see [`docs/ios-test-a.md`](../../docs/ios-test-a.md).
+
+On upstream upgrades, preserve the runtime pin, bounded metadata checks,
+serialized interpreter ownership, event contract, geometry, and CPU fallback.
+The model assets themselves are unchanged.
+
 Neither `flutter analyze` nor `flutter test` covers `plugins/**`: the repository's
 analysis options and test suite walk `lib/` and `test/` only. A change in this directory
 is therefore invisible to the default gates, and "analyze/test are clean" is not

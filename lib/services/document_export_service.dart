@@ -2,7 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/services.dart';
 
-/// Saves a staged export through Android's user-selected document provider.
+/// Saves a staged export through the platform's user-selected document picker.
 /// Null means the picker was cancelled; completion means the provider stream
 /// was written and closed. The native side never receives session/token data
 /// through a large platform-channel payload, only the private staging path.

@@ -50,6 +50,15 @@ qualified review recorded in R3 and R7; this notice does not certify compliance.
 
 ### 2.1 Local modifications (must be published with the source)
 
+The iOS Test A port adds the CocoaPods TFLite backend and Dart transport changes
+dated 2026-11-29, recorded in `VENDORED.md` under "EyeCue iOS Test A changes".
+Its pinned native dependency is **TensorFlowLiteSwift/Metal 2.17.0**, including
+TensorFlowLiteC/Metal, licensed Apache-2.0. Upstream source and license:
+[TensorFlow](https://github.com/tensorflow/tensorflow),
+[Apache-2.0 license](https://github.com/tensorflow/tensorflow/blob/v2.17.0/LICENSE).
+CocoaPods supplies the dependency license acknowledgements during the macOS
+build. The existing Ultralytics/CoreML dependencies remain present.
+
 The vendored copy is not pristine upstream: eight numbered deviations exist, one per
 modified Kotlin file, all added for the native shared-frame depth transport. They are
 documented in full — with why each is needed and how to re-apply it on an upstream
@@ -74,7 +83,7 @@ diverge from upstream and carry the same publication obligation —
 `plugins/ultralytics_yolo/lib/yolo_streaming_config.dart` and
 `plugins/ultralytics_yolo/lib/yolo_view.dart`. They are recorded in
 [`VENDORED.md`](plugins/ultralytics_yolo/VENDORED.md) §"Dart surface". The eight
-Kotlin rows above plus that section cover **every** file in the vendored copy that
+Kotlin rows above, that section, and the iOS Test A change record cover **every** file in the vendored copy that
 differs from upstream, which is the set the notice duty below applies to.
 
 AGPL-3.0 requires modified versions to carry prominent notices stating that they

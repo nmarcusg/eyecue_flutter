@@ -72,6 +72,14 @@ public final class SwiftYOLOPlatformViewFactory: NSObject,
     viewIdentifier viewId: Int64,
     arguments args: Any?
   ) -> FlutterPlatformView {
+    #if canImport(TensorFlowLite)
+    if let values = args as? [String: Any],
+      let path = values["modelPath"] as? String,
+      path.lowercased().hasSuffix(".tflite")
+    {
+      return LiteRTPlatformView(frame: frame, viewId: viewId, args: values, messenger: messenger)
+    }
+    #endif
     return SwiftYOLOPlatformView(
       frame: frame,
       viewId: viewId,

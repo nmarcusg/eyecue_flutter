@@ -47,7 +47,10 @@ class YOLOModelResolver {
   static const String _iosModelReleaseBaseUrl =
       'https://github.com/ultralytics/yolo-ios-app/releases/download/v8.3.0';
   static const String _officialModelCacheDirectory = 'mobile-standard-v1';
-  static bool get _isIosLikePlatform => Platform.isIOS || Platform.isMacOS;
+  @visibleForTesting
+  static bool? platformIsIosLikeForTesting;
+  static bool get _isIosLikePlatform =>
+      platformIsIosLikeForTesting ?? (Platform.isIOS || Platform.isMacOS);
 
   static const List<String> _yolo26Sizes = ['n', 's', 'm', 'l', 'x'];
   // Canonical YOLO26 task x size matrix. Keep generated so the app, docs, and export script all represent the same
@@ -332,6 +335,13 @@ class YOLOModelResolver {
   }
 
   static Future<String> _resolveIosFlutterAsset(String assetPath) async {
+    // Core ML assets are archived packages, but the app's v1 detector and
+    // depth models are plain TFLite files. Native TFLite backends need a file
+    // path, so materialize the Flutter asset in Documents on iOS.
+    if (assetPath.endsWith('.tflite')) {
+      return _copyFlutterAssetToDocuments(assetPath);
+    }
+
     if (assetPath.endsWith('.mlpackage.zip')) {
       final fileName = assetPath.split('/').last;
       final modelName = fileName.replaceAll('.mlpackage.zip', '');

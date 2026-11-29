@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:ultralytics_yolo/core/yolo_model_resolver.dart';
+import 'package:ultralytics_yolo/models/yolo_exceptions.dart';
 import 'package:ultralytics_yolo/utils/logger.dart';
 import 'package:ultralytics_yolo/models/yolo_result.dart';
 import 'package:ultralytics_yolo/models/yolo_task.dart';
@@ -155,6 +156,19 @@ class _YOLOViewState extends State<YOLOView> {
     // Typed native events (`zoom`, `lens`, `focus`) coexist with detection payloads on the same channel; dispatch them
     // to the controller's streams before falling through to detection/performance handling.
     if (event['type'] is String) {
+      if (event['type'] == 'modelError') {
+        final message = event['message'];
+        widget.onModelError?.call(
+          ModelLoadingException(
+            message is String && message.isNotEmpty
+                ? message
+                : 'The native model could not be loaded.',
+          ),
+          _resolvedModel?.modelPath ?? widget.modelPath,
+          _resolvedModel?.task ?? widget.task,
+        );
+        return;
+      }
       _effectiveController.onNativeEvent(event);
       return;
     }
