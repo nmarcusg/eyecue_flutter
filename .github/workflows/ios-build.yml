@@ -79,12 +79,12 @@ jobs:
       - name: Flutter test suite
         run: |
           set -o pipefail
-          flutter test --no-pub --concurrency=1 2>&1 | tee dist/flutter-test.log
+          flutter test --no-pub --concurrency=4 2>&1 | tee dist/flutter-test.log
 
       - name: Ultralytics plugin Flutter tests
         run: |
           set -o pipefail
-          flutter test --no-pub --concurrency=1 \
+          flutter test --no-pub --concurrency=4 \
             plugins/ultralytics_yolo/test/yolo_test.dart \
             plugins/ultralytics_yolo/test/yolo_view_test.dart \
             2>&1 | tee dist/plugin-flutter-test.log
@@ -113,10 +113,10 @@ jobs:
             ~/.cocoapods
           key: ${{ steps.pods-cache.outputs.cache-primary-key }}
 
-      - name: Build iOS simulator host for native model preflight
+      - name: Configure iOS simulator host for native model preflight
         run: |
           set -o pipefail
-          flutter build ios --simulator --debug --no-pub \
+          flutter build ios --simulator --debug --config-only --no-pub \
             --build-name="$BUILD_NAME" --build-number="$BUILD_NUMBER" \
             -t lib/main_study.dart 2>&1 | tee dist/flutter-simulator-build.log
 
@@ -137,8 +137,18 @@ jobs:
             -workspace ios/Runner.xcworkspace \
             -scheme Runner \
             -destination "platform=iOS Simulator,id=$simulator_id" \
+            -parallel-testing-enabled NO \
+            -resultBundlePath dist/native-tests.xcresult \
             -derivedDataPath build/ios/native-test-derived-data \
             CODE_SIGNING_ALLOWED=NO 2>&1 | tee dist/xcode-test.log
+
+      - name: Extract native test failures
+        if: always()
+        run: |
+          if test -d dist/native-tests.xcresult; then
+            xcrun xcresulttool get test-results summary --path dist/native-tests.xcresult \
+              | tee dist/native-test-summary.json
+          fi
 
       - name: Build unsigned release for Test A
         run: |
@@ -175,7 +185,10 @@ jobs:
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: eyecue-ios-test-a-logs-${{ github.run_number }}-${{ github.run_attempt }}
-          path: dist/*.log
+          path: |
+            dist/*.log
+            dist/native-test-summary.json
+            dist/native-tests.xcresult
           if-no-files-found: ignore
           retention-days: 7
 
