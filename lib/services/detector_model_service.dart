@@ -97,7 +97,7 @@ class DetectorModelService extends ChangeNotifier {
     Future<Directory> Function()? modelsDirectory,
     Future<String?> Function(File file)? fingerprintReader,
   }) : _picker = picker ?? const PlatformModelFilePicker(),
-       _canPickModel = canPickModel ?? (() => Platform.isAndroid),
+       _canPickModel = canPickModel ?? (() => Platform.isAndroid || Platform.isIOS),
        _loadBuiltInLabels = builtInLabelsLoader ?? _defaultBuiltInLabels,
        _inspect = inspect ?? _defaultInspect,
        _modelsDirectory = modelsDirectory ?? _defaultModelsDirectory,
@@ -234,7 +234,7 @@ class DetectorModelService extends ChangeNotifier {
   }) async {
     if (!_canPickModel()) {
       return const ModelImportResult.failure(
-        'Custom model import is available on Android only. The bundled EyeCue campus detector is ready to use.',
+        'Custom model import is available on Android and iOS. The bundled EyeCue campus detector is ready to use.',
       );
     }
     String? picked;

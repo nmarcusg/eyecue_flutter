@@ -330,7 +330,7 @@ void main() {
         );
 
         expect(result.ok, isFalse);
-        expect(result.message, contains('Android only'));
+        expect(result.message, contains('Android and iOS'));
         expect(picker.calls, 0);
         expect(service.current.displayName, 'EyeCue campus detector');
       },

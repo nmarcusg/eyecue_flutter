@@ -1,11 +1,13 @@
 import Flutter
 import UIKit
+import UniformTypeIdentifiers
 
 @main
 @objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate,
   UIDocumentPickerDelegate
 {
   private var pendingExportResult: FlutterResult?
+  private var pendingModelResult: FlutterResult?
 
   override func application(
     _ application: UIApplication,
@@ -46,17 +48,35 @@ import UIKit
       }
 
     FlutterMethodChannel(name: "eyecue/model_picker", binaryMessenger: messenger)
-      .setMethodCallHandler { call, result in
+      .setMethodCallHandler { [weak self] call, result in
         guard call.method == "pickTflite" else {
           result(FlutterMethodNotImplemented)
           return
         }
-        result(FlutterError(
-          code: "unsupported_platform",
-          message: "Custom TFLite model import is unavailable on iOS in Test A.",
-          details: nil
-        ))
+        self?.pickModel(result: result)
       }
+  }
+
+  private func pickModel(result: @escaping FlutterResult) {
+    guard pendingModelResult == nil, pendingExportResult == nil else {
+      result(FlutterError(code: "picker_in_progress", message: "Another document picker is open.", details: nil))
+      return
+    }
+    guard let presenter = topViewController() else {
+      result(FlutterError(code: "presentation_unavailable", message: "The document picker could not be presented.", details: nil))
+      return
+    }
+    pendingModelResult = result
+    let picker: UIDocumentPickerViewController
+    if #available(iOS 14.0, *) {
+      picker = UIDocumentPickerViewController(forOpeningContentTypes: [.data], asCopy: true)
+    } else {
+      picker = UIDocumentPickerViewController(documentTypes: ["public.data"], in: .import)
+    }
+    picker.delegate = self
+    picker.allowsMultipleSelection = false
+    picker.shouldShowFileExtensions = true
+    presenter.present(picker, animated: true)
   }
 
   private func exportDocument(call: FlutterMethodCall, result: @escaping FlutterResult) {
@@ -73,7 +93,7 @@ import UIKit
       result(FlutterError(code: "file_not_found", message: "The staged export file is unavailable.", details: nil))
       return
     }
-    guard pendingExportResult == nil else {
+    guard pendingExportResult == nil, pendingModelResult == nil else {
       result(FlutterError(code: "export_in_progress", message: "Another document export is already open.", details: nil))
       return
     }
@@ -95,12 +115,37 @@ import UIKit
   }
 
   func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
+    if let result = pendingModelResult {
+      pendingModelResult = nil
+      guard let source = urls.first else { result(nil); return }
+      let accessed = source.startAccessingSecurityScopedResource()
+      defer { if accessed { source.stopAccessingSecurityScopedResource() } }
+      do {
+        let attributes = try FileManager.default.attributesOfItem(atPath: source.path)
+        guard let size = attributes[.size] as? NSNumber, size.int64Value <= 40 * 1024 * 1024 else {
+          result(FlutterError(code: "model_too_large", message: "The model exceeds 40 MB.", details: nil))
+          return
+        }
+        let destination = FileManager.default.temporaryDirectory
+          .appendingPathComponent(UUID().uuidString).appendingPathExtension("tflite")
+        try FileManager.default.copyItem(at: source, to: destination)
+        result(destination.path)
+      } catch {
+        result(FlutterError(code: "model_copy_failed", message: "The selected model could not be read.", details: nil))
+      }
+      return
+    }
     let result = pendingExportResult
     pendingExportResult = nil
     result?(urls.first?.path)
   }
 
   func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) {
+    if let result = pendingModelResult {
+      pendingModelResult = nil
+      result(nil)
+      return
+    }
     let result = pendingExportResult
     pendingExportResult = nil
     result?(nil)
