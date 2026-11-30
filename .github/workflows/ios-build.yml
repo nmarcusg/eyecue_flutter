@@ -2,7 +2,7 @@ name: iOS unsigned Test A build
 
 on:
   push:
-    branches: [codex/ios-v1-baseline]
+    branches: [ios/v1-baseline]
   workflow_dispatch:
 
 permissions:
