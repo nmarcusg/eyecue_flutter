@@ -1,6 +1,6 @@
 # iOS Test A: frozen v1 baseline
 
-Test A ports the v1 app behavior from source `7d673f0` to iOS on `codex/ios-v1-baseline`, running the original bundled campus detector and depth models. Record the actual iOS port commit as well as this behavior baseline. The models are byte-for-byte frozen:
+Test A ports the v1 app behavior from source `7d673f0` to iOS on `ios/v1-baseline`, running the original bundled campus detector and depth models. The measured iOS baseline is commit `4d360b4e36c50563d6d208c6b9a6fda83efb55d7`. Record the actual iOS port commit as well as this behavior baseline. The models are byte-for-byte frozen:
 
 | Asset | SHA-256 |
 | --- | --- |
